@@ -10,7 +10,7 @@
 
 #include <windows.h>
 #include <wrl/client.h>
-
+#include <comdef.h>
 
 #endif
 
@@ -122,6 +122,15 @@ inline std::wstring to_wide(std::string_view str) {
 	);
 
 	return out;
+}
+
+inline auto error_message(HRESULT hr) -> std::string {
+	_com_error err(hr);
+#ifdef _UNICODE
+	return to_narrow(err.ErrorMessage());
+#else
+	return std::string(err.ErrorMessage());
+#endif
 }
 
 #endif

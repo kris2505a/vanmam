@@ -32,11 +32,6 @@ if(WIN32)
         WIN32_LEAN_AND_MEAN
         NOMINMAX
     )
-    target_link_libraries(engine PRIVATE
-        d3d11
-        dxgi
-	d3dcompiler
-    )
 elseif(UNIX AND NOT APPLE)
     target_compile_definitions(engine PRIVATE
         PF_LINUX

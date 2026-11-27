@@ -8,7 +8,8 @@ target_sources(engine PRIVATE
 
 if(WIN32)
     target_link_libraries(engine PRIVATE
-        d3d11
+        d3d12
         dxgi
+        dxguid
     )
 endif()

@@ -2,11 +2,19 @@
 #include "core/core.h"
 #include "core/types.h"
 #include "core/events.h"
+#include "core/input.h"
 
 #include <functional>
+#include <string>
+#include <string_view>
 
-
-#include "native_handle.h"
+// Forward-declare Windows types to avoid leaking <Windows.h> macros into headers
+struct HWND__;
+typedef HWND__* HWND;
+using WPARAM = unsigned long long;
+using LPARAM = long long;
+using LRESULT = long long;
+using UINT = unsigned int;
 
 NS(pf)
 
@@ -21,22 +29,38 @@ struct window_create_info {
 
 class VANMAM_API window {
 public:
-    window() = default;
-    virtual ~window() = default;
+    ~window();
+
+    window(const window&) = delete;
+    window& operator=(const window&) = delete;
+    window(window&&) = delete;
+    window& operator=(window&&) = delete;
+
+    static result<window> create(const window_create_info& create_info);
+
+    void pump_events();
+
     u32 get_width() const;
     u32 get_height() const;
     std::string_view get_title() const;
+    HWND get_hwnd() const;
 
-    static result <scope<window>> create_new(const window_create_info& create_info);
+    static key_code to_key_code(WPARAM vk, LPARAM data);
 
-    virtual void pump_events() = 0;
+private:
+    window() = default;
 
-    virtual const native_handle* get_native_handle() const = 0;
+private:
+    bool setup_window_class();
+    bool create_window();
+    void show_window();
 
+    static LRESULT __stdcall win_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 
-protected:
-	window_create_info _create_info;
+private:
+    window_create_info _create_info;
+    HWND _hwnd = nullptr;
+    std::wstring _class_name = L"vanmam";
 };
-
 
 END_NS

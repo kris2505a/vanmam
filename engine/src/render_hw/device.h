@@ -1,24 +1,32 @@
 #pragma once
 #include "core/core.h"
-#include <type_traits>
-#include "core/types/types.h"
-#include "core/types/error.h"
-
-#include "render_hw/factory.h"
+#include "core/types.h"
+#include <d3d12.h>
 
 NS(rh) 
 
+
 class VANMAM_API device {
 public:
-    virtual ~device() = default;
+    device(std::nullptr_t);
+    ~device() = default;
+    static auto create() -> result<device>;
 
-    template<typename T>
-    requires std::is_base_of_v<device, T>
-    T* as() {
-        return dynamic_cast<T*>(this);
-    }
+    ID3D12Device* native_device() const;
+    ID3D12CommandQueue* native_queue() const;
 
-    static result<scope<device>, error> create_new(factory* in_factory);
+    device(device&) = delete;
+    device& operator=(const device&) = delete;
+    
+    device(device&&) noexcept = default;
+    device& operator=(device&&) noexcept = default;
+
+private:
+    device() = default;
+
+private:
+    com_ref<ID3D12Device> _device_handle;
+    com_ref<ID3D12CommandQueue> _queue_handle;
 };
 
 END_NS

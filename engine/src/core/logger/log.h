@@ -14,13 +14,7 @@ enum class log_type {
     fatal
 };
 
-#define VM_DBG vm::log_type::debug
-#define VM_WRN vm::log_type::warn
-#define VM_INF vm::log_type::info
-#define VM_ERR vm::log_type::error
-#define VM_FAT vm::log_type::fatal
 
-#define VM_LOG(type, msg, ...) vm::core_log::format_and_log(PROJECT_NAME, type, msg, __VA_ARGS__)
 
 class VANMAM_API core_log {
 public:
