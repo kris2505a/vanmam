@@ -12,12 +12,6 @@ add_defines("VM_SHARED_BUILD", "PROJECT_NAME=\"vanmam\"")
 
 add_defines("UNICODE", "_UNICODE")
 
-if is_mode("debug") then
-    add_defines("VM_DEBUG")
-elseif is_mode("release") then
-    add_defines("VM_RELEASE")
-end
-
 if is_plat("windows") then
     local win_defines = {
         "PF_WINDOWS",

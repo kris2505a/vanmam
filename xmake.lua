@@ -9,7 +9,12 @@ add_rules("plugin.compile_commands.autoupdate", {
 })
 
 add_defines("_UNICODE", "UNICODE")
+if is_mode("debug") then
+    add_defines("VM_DEBUG")
+elseif is_mode("release") then
+    add_defines("VM_RELEASE")
+end
 
-add_cxflags("/W4", "/wd4251", "/wd4273", { tools = "cl" })
+add_cxflags("/W4", "/wd4251", "/wd4273", { tools = "clang" })
 includes("engine")
 includes("sandbox")
