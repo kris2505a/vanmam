@@ -1,11 +1,10 @@
 #pragma once
-#include "core/core.h"
-#include "core/types.h"
+#include "core/types/types.h"
 
-#include "core/input.h"
+#include "core/input/input_code.h"
 
 
-NS(ev)
+namespace vm::ev {
 
 enum class event_type {
 	key_down,
@@ -81,11 +80,10 @@ struct mouse_scroll : event {
 };
 
 struct quit : event {
-	u32 exit_code;
-	quit(u32 code = 0) : event(event_type::quit), exit_code(code) {};
+	quit() : event(event_type::quit) {};
 	static bool is_same(event_type type) {
 		return type == event_type::quit;
 	}
 };
 
-END_NS
+}

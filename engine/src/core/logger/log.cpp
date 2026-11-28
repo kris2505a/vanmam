@@ -1,10 +1,13 @@
 #include "log.h"
+
 #include <iostream>
 
-NS_VANMAM
+namespace vm {
 
-std::string core_log::to_string(log_type type) {
-    switch (type) {
+std::string core_log::to_string(log_type type)
+{
+    switch (type)
+    {
     case log_type::debug:
         return "deb";
 
@@ -24,9 +27,9 @@ std::string core_log::to_string(log_type type) {
     return "level unknown";
 }
 
-void core_log::log_message(std::string_view project_name, log_type type, std::string_view log_message) {
-    std::cout << "$(" << core_log::to_string(type) << ") [" << project_name  << "] >> " << log_message << "\n";
+void core_log::log_message(std::string_view project_name, log_type type, std::string_view log_message)
+{
+    std::cout << "$(" << core_log::to_string(type) << ") [" << project_name << "] >> " << log_message << "\n";
 }
 
-
-END_NS
+}

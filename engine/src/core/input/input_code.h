@@ -1,45 +1,48 @@
 #pragma once
-#include "core/types.h"
 
-NS_VANMAM
+#include "core/types/types.h"
 
-enum class key_code : u8 {
-	a, b, c, d, e, f,
-	g, h, i, j, k, l,
-	m, n, o, p, q, r, 
-	s, t, u, v, w, x,
-	y, z,
+namespace vm {
 
-	n0, n1, n2, n3, n4,
-	n5, n6, n7, n8, n9,
+enum class key_code : u8
+{
+    a, b, c, d, e, f,
+    g, h, i, j, k, l,
+    m, n, o, p, q, r,
+    s, t, u, v, w, x,
+    y, z,
 
-	np0, np1, np2, np3,
-	np4, np5, np6, np7,
-	np8, np9,
+    n0, n1, n2, n3, n4,
+    n5, n6, n7, n8, n9,
 
-	ctrl, r_ctrl,
-	alt, r_alt,
-	shift, r_shift,
-	caps, tab, space,
+    np0, np1, np2, np3,
+    np4, np5, np6, np7,
+    np8, np9,
 
-	f_slash, b_slash, comma, fullstop,
-	hyphen, equal, apostrophe,
-	open_bracket, close_bracket,
-	enter, np_enter,
+    ctrl, r_ctrl,
+    alt, r_alt,
+    shift, r_shift,
+    caps, tab, space,
 
-	home, ins, del, end, pg_up, pg_dn,
+    f_slash, b_slash, comma, fullstop,
+    hyphen, equal, apostrophe,
+    open_bracket, close_bracket,
+    enter, np_enter,
 
-	left, right, up, down,
+    home, ins, del, end, pg_up, pg_dn,
 
-	none
+    left, right, up, down,
+
+    none
 };
 
-enum class button_code : u8 {
-	left_mouse,
-	right_mouse,
-	middle_mouse,
-	x4_mouse,
-	x5_mouse
+enum class button_code : u8
+{
+    left_mouse,
+    right_mouse,
+    middle_mouse,
+    x4_mouse,
+    x5_mouse
 };
 
-END_NS
+}

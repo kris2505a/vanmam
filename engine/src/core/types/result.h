@@ -1,92 +1,115 @@
 #pragma once
+#include "error.h"
+#include <new> // IWYU pragma: keep
 
-
-#include "core/core.h"
-#include "wrap_types.h"
-#include <string>
-#include <source_location>
-#include <ostream>
-#include <format>
-#include <expected>
-
-#ifdef PF_WINDOWS
-#include <windows.h>
-#include <comdef.h>
-#endif
-
-
-NS_VANMAM
-
-class VANMAM_API error {
-public:
-	error(::std::string_view error, const ::std::source_location& location = ::std::source_location::current())
-		: _error(error), _file(location.file_name()), _func_called(location.function_name()), _line(location.line()) {
-	}
-	~error() = default;
-
-#ifdef PF_WINDOWS
-	error(HRESULT hr, ::std::string_view error_msg, const ::std::source_location& location = ::std::source_location::current())
-		: _hr(hr), _file(location.file_name()), _func_called(location.function_name()), _line(location.line()) {
-
-		_com_error err(hr);
-
-		::std::wstring msg = err.ErrorMessage();
-		_error = std::format("{} : {}", error_msg, to_narrow(msg));
-	}
-
-	HRESULT get_hr() const {
-		return _hr;
-	}
-#endif
-
-	::std::string_view get_error() const {
-		return _error;
-	}
-
-	::std::string_view get_file() const {
-		return _file;
-	}
-
-	::std::string_view get_func_name() const {
-		return _func_called;
-	}
-
-	u32 get_line() const {
-		return _line;
-	}
-
-private:
-	::std::string _error;
-	::std::string _file;
-	::std::string _func_called;
-	u32 _line;
-#ifdef PF_WINDOWS
-	HRESULT _hr{};
-#endif
-};
+namespace vm {
 
 template <typename t_val>
-using result = std::expected<t_val, error>;
+class result {
+public:
+    result(::std::nullptr_t) {}
 
-using failure = std::unexpected<error>;
+    static auto ok(t_val&& val) {
+        result<t_val> res(nullptr);
+        new(&res.m_val) t_val(::std::move(val));
+        res.m_has_value = true;
+        return res;
+    }
 
-END_NS
+    static auto err(error&& err_val) {
+        result<t_val> res(nullptr);
+        res.m_has_value = false;
+        new(&res.m_err) error(::std::move(err_val));
+        return res;
+    }
 
+    ~result() {
+        if (m_has_value) {
+            m_val.~t_val();
+        }
+        else {
+            m_err.~error();
+        }
+    }
 
-template<>
-struct std::formatter<vm::error> {
-	constexpr auto parse(std::format_parse_context& ctx) {
-		return ctx.begin();
-	}
+    result(const result&) = delete;
+    result& operator=(const result&) = delete;
 
-	auto format(const vm::error& err, std::format_context& ctx) const {
-		return std::format_to(
-			ctx.out(),
-			"{} | {} ({}:{})",
-			err.get_error(),
-			err.get_func_name(),
-			err.get_file(),
-			err.get_line()
-		);
-	}
+    result(result&& other) noexcept : m_has_value(other.m_has_value) {
+        if (m_has_value) {
+            new(&this->m_val) t_val(::std::move(other.m_val));
+        }
+        else {
+            new(&this->m_err) error(::std::move(other.m_err));
+        }
+    }
+
+    result& operator=(result&& other) noexcept {
+        if (this == &other) {
+            return *this;
+        }
+
+        if (m_has_value && other.m_has_value) {
+            m_val = ::std::move(other.m_val);
+        } 
+        else if(!m_has_value && !other.m_has_value) {
+            m_err = ::std::move(other.m_err);
+        }
+        else if(m_has_value && !other.m_has_value) {
+            m_val.~t_val();
+            m_has_value = other.m_has_value;
+            new(&m_err) error(::std::move(other.m_err));
+        }
+        else {
+            m_err.~error();
+            m_has_value = true;
+            new(&m_val) t_val(::std::move(other.m_val));
+        }
+        return *this;
+    }
+
+    explicit operator bool() const noexcept {
+        return m_has_value;
+    }
+
+    bool operator!() const noexcept {
+        return !m_has_value;
+    }
+
+    t_val& operator*() & noexcept {
+        return m_val;
+    }
+
+    const t_val& operator*() const& noexcept {
+        return m_val;
+    }
+
+    t_val&& operator*() && noexcept {
+        return ::std::move(m_val);
+    }
+
+    const t_val&& operator*() const&& noexcept {
+        return ::std::move(m_val);
+    }
+
+    error& get_error() & noexcept {
+        return m_err;
+    }
+
+    const error& get_error() const& noexcept {
+        return m_err;
+    }
+
+    error&& get_error() && noexcept {
+        return ::std::move(m_err);
+    }
+
+private:
+    bool m_has_value;
+    union {
+        t_val m_val;
+        error m_err;
+    };
 };
+
+}
