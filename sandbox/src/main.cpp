@@ -2,7 +2,6 @@
 #include "core/core.h"
 
 #include <vulkan/vulkan.hpp>
-#include <vulkan/vulkan_win32.h>
 
 VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
 
@@ -43,7 +42,7 @@ vm::result<vk::Instance> create_instance() {
 
     std::vector<const char*> extensions{
         vk::KHRSurfaceExtensionName,
-        vk::KHRWin32SurfaceExtensionName
+        // vk::KHRWin32SurfaceExtensionName
     };
 
     std::vector<const char*> layers;
@@ -118,26 +117,10 @@ int main() {
     }
     auto debug = std::move(*dbg_res);
 
-    vk::Win32SurfaceCreateInfoKHR surface_info{
-        .hinstance = GetModuleHandle(0),
-        .hwnd = app_inst.get_window().get_hwnd(),
-    };
-
-    auto [surf_res, surface_khr] = instance.createWin32SurfaceKHR(surface_info);
-
-    if (surf_res != vk::Result::eSuccess) {
-        vm::error err(vk::to_string(surf_res));
-        VM_FAT("Failed to create surface: {}", err);
-        instance.destroy();
-        app_inst.shut_down();
-        return -1;
-    }
-
     while (app_inst.is_running()) {
         app_inst.poll_events();
     }
 
-    instance.destroySurfaceKHR(surface_khr);
     instance.destroy();
     app_inst.shut_down();
 }

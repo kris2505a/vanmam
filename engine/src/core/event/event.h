@@ -13,7 +13,8 @@ enum class event_type {
 	button_up,
 	mouse_move,
 	mouse_scroll,
-	quit
+	quit,
+	resize
 };
 
 struct event {
@@ -83,6 +84,16 @@ struct quit : event {
 	quit() : event(event_type::quit) {};
 	static bool is_same(event_type type) {
 		return type == event_type::quit;
+	}
+};
+
+struct resize : event {
+	u32 width;
+	u32 height;
+	resize(u32 width_, u32 height_) : event(event_type::resize), width(width_), height(height_) {}
+
+	static bool is_same(event_type type) {
+		return type == event_type::resize;
 	}
 };
 

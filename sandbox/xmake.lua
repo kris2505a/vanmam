@@ -11,7 +11,7 @@ add_deps("engine")
 add_defines("PROJECT_NAME=\"sandbox\"")
 add_defines("VULKAN_HPP_NO_EXCEPTIONS")
 add_defines("VULKAN_HPP_NO_STRUCT_CONSTRUCTORS")
-add_defines("VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1", "VK_USE_PLATFORM_WIN32_KHR", { public = true })
+add_defines("VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1", { public = true })
 
 -- temporary
 
@@ -21,10 +21,8 @@ if not vulkan_sdk then
   raise("VULKAN_SDK not found")
 end
 
-add_includedirs(path.join(vulkan_sdk, "Include"))
-add_linkdirs(path.join(vulkan_sdk, "Lib"))
-
-add_links("vulkan-1")
+add_packages("vulkan")
+add_syslinks("vulkan")
 
 if is_plat("linux") then
   add_defines("PF_LINUX")

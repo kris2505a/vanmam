@@ -3,8 +3,7 @@
 #include "core/api.h"
 #include "core/types/types.h"
 
-#include <Windows.h>
-#include <comdef.h>
+
 #include <format>
 #include <source_location>
 #include <string>
@@ -20,7 +19,7 @@ public:
         , m_line(location.line())
     {
     }
-
+#ifdef _WIN32
     error(HRESULT hr, std::string_view error_msg, const std::source_location& location = std::source_location::current())
         : m_file(location.file_name())
         , m_func_called(location.function_name())
@@ -32,13 +31,16 @@ public:
         std::wstring msg = err.ErrorMessage();
         m_error = std::format("{} : {}", error_msg, to_narrow(msg));
     }
+#endif
 
     ~error() = default;
 
+#ifdef _WIN32
     HRESULT get_hr() const
     {
         return m_hr;
     }
+#endif
 
     std::string_view get_error() const
     {
@@ -65,7 +67,9 @@ private:
     std::string m_file;
     std::string m_func_called;
     u32 m_line{ 0 };
+#ifdef _WIN32
     HRESULT m_hr{ S_OK };
+#endif
 };
 
 }

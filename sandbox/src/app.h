@@ -7,21 +7,21 @@ public:
     app(std::nullptr_t) {}
     bool init() {
 
-        vm::pf::window::create_info info {
-            .width = 1280,
-            .height = 720, 
-            .title = "xxxxxxx",
-            .callback = std::bind(&app::handle_event, this, std::placeholders::_1)
-        };
+        // vm::pf::window::create_info info {
+        //     .width = 1280,
+        //     .height = 720, 
+        //     .title = "xxxxxxx",
+        //     .callback = std::bind(&app::handle_event, this, std::placeholders::_1)
+        // };
 
-        auto res = vm::pf::window::create(info);
+        // auto res = vm::pf::window::create(info);
         
-        if (!res) {
-            VM_FAT("Failed to create window!");
-            return false;
-        }
+        // if (!res) {
+        //     VM_FAT("Failed to create window!");
+        //     return false;
+        // }
 
-        m_window = std::move(*res);
+        // m_window = std::move(*res);
         return true;
     }
 
@@ -29,12 +29,12 @@ public:
         return m_running;
     }
 
-    const vm::pf::window& get_window() const {
-        return m_window;
-    }
+    // const vm::pf::window& get_window() const {
+    //     return m_window;
+    // }
 
     void poll_events() {
-        m_window.pump_events();
+        // m_window.pump_events();
     }
 
     void handle_event(vm::ev::event& e) {
@@ -49,6 +49,6 @@ public:
     }
 
 private:
-    vm::pf::window m_window = nullptr;
+    // vm::pf::window m_window = nullptr;
     bool m_running = true;
 };
