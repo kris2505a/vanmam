@@ -50,6 +50,11 @@ namespace vm {
         }
     }
 
+    const pf::window& window::get_internal_window() const {
+        return *m_window_handle;
+    }
+
+
     namespace pf {
 
         u8 window::s_window_count = 0;
@@ -249,6 +254,10 @@ namespace vm {
 
                 default:                     return key_code::none;
             }
+        }
+
+        GLFWwindow* window::get_native_window() const {
+            return m_window;
         }
     
     }

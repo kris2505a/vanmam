@@ -3,6 +3,12 @@
 #include <functional>
 #include <GLFW/glfw3.h>
 
+#if defined(PF_LINUX)
+#define GLFW_EXPOSE_NATIVE_X11
+#include <GLFW/glfw3native.h>
+
+#endif
+
 namespace vm {
 
     struct window_create_info {
@@ -18,6 +24,7 @@ namespace vm {
             ~window();
             void poll_events();
             static result<window*> create(const window_create_info& info);
+            GLFWwindow* get_native_window() const;
 
         private:
             key_code to_key_code(i32 key);
@@ -30,6 +37,8 @@ namespace vm {
             static u8 s_window_count;
         };
     }
+
+
 
     class VANMAM_API window {
         friend class pf::window;
@@ -45,9 +54,33 @@ namespace vm {
         window& operator=(window&&) noexcept;
 
         void poll_events();
+        const pf::window& get_internal_window() const;
 
     private:
         pf::window* m_window_handle;
     };
+
+
+#if defined(PF_LINUX)
+
+    struct x11_internals {
+        Display* p_display;
+        Window window;
+    };
+
+    inline result<x11_internals> get_internals(const window& win) {
+        auto glfw_window = win.get_internal_window().get_native_window();
+        if (!glfw_window) {
+            return result<x11_internals>::err({ "GLFWwindow* passed is nullptr!" });
+        }
+
+        x11_internals ints;
+        ints.p_display = glfwGetX11Display();
+        ints.window = glfwGetX11Window(glfw_window);
+
+        return result<x11_internals>::ok(std::move(ints));
+    }
+
+#endif
 
 }

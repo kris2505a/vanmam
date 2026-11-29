@@ -89,7 +89,27 @@ vm::result<vk::DebugUtilsMessengerEXT> create_debug_messenger(vk::Instance& inst
         return vm::result<vk::DebugUtilsMessengerEXT>::err({ vk::to_string(res) });
     }
 
-    return vm::result<vk::DebugUtilsMessengerEXT>::ok({ std::move(messenger) });
+    return vm::result<vk::DebugUtilsMessengerEXT>::ok(std::move(messenger));
+}
+
+vm::result<vk::PhysicalDevice> pick_physical_device(vk::Instance& instance) {
+    auto [res, devices] = instance.enumeratePhysicalDevices();
+    if (res != vk::Result::eSuccess) {
+        auto msg = vk::to_string(res);
+        return vm::result<vk::PhysicalDevice>::err({ msg });
+    }
+
+    auto iter = std::ranges::find_if(devices, [](const vk::PhysicalDevice& device) {
+        auto deviceProps = device.getProperties();
+        auto deviceFeatures = device.getFeatures();
+
+        return deviceProps.deviceType == vk::PhysicalDeviceType::eDiscreteGpu && deviceFeatures.geometryShader;
+    });
+
+    if (iter == devices.end()) {
+        return vm::result<vk::PhysicalDevice>::err({ "Failed to find supported physical devices!" });
+    }
+    return vm::result<vk::PhysicalDevice>::ok(std::move(*iter));
 }
 
 int main() {
@@ -113,9 +133,25 @@ int main() {
     if (!dbg_res) {
         VM_FAT("Failed to create dbg_messenger: {}", dbg_res.get_error());
         instance.destroy();
+        app_inst.shut_down();
         return -1;
     }
     auto debug = std::move(*dbg_res);
+
+    auto pd_res = pick_physical_device(instance);
+    if (!pd_res) {
+        VM_FAT("Failed to pick physical device: {}", pd_res.get_error());
+        instance.destroyDebugUtilsMessengerEXT(debug);
+        instance.destroy();
+        app_inst.shut_down();
+        return -1;
+    }
+
+    auto gpu = std::move(*pd_res);
+    
+    const auto props = gpu.getProperties();
+    VM_INF("GPU: {}", props.deviceName.data());
+    VM_INF("Driver: {}", props.driverVersion);
 
     while (app_inst.is_running()) {
         app_inst.poll_events();

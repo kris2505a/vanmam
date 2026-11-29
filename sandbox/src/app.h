@@ -43,6 +43,11 @@ public:
             m_running = false;
             return true;
         });
+
+        dispatcher.dispatch<vm::ev::key_press>([this](vm::ev::key_press& e) {
+            VM_INF("Key Pressed: {} | Repeat: {}", static_cast<vm::u8>(e.key), e.repeat);
+            return true;
+        });
     }
 
     void shut_down() {
