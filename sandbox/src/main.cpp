@@ -121,6 +121,7 @@ int main() {
         app_inst.poll_events();
     }
 
+    instance.destroyDebugUtilsMessengerEXT(debug);
     instance.destroy();
     app_inst.shut_down();
 }

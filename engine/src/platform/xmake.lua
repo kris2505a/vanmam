@@ -1,4 +1,4 @@
-include("deps/glfw")
+includes("deps/glfw")
 target("engine")
   
 
@@ -18,6 +18,8 @@ target("engine")
   --   table.insert(headers, "linux/x11_window.h")
   --   table.insert(sources, "linux/x11_window.cpp")
   -- end
+
+  add_deps("GLFW")
 
   add_files(sources)
   add_headerfiles(headers)

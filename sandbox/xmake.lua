@@ -13,14 +13,6 @@ add_defines("VULKAN_HPP_NO_EXCEPTIONS")
 add_defines("VULKAN_HPP_NO_STRUCT_CONSTRUCTORS")
 add_defines("VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1", { public = true })
 
--- temporary
-
-local vulkan_sdk = os.getenv("VULKAN_SDK")
-
-if not vulkan_sdk then
-  raise("VULKAN_SDK not found")
-end
-
 add_packages("vulkan")
 add_syslinks("vulkan")
 
