@@ -29,9 +29,9 @@ public:
         return m_running;
     }
 
-    // const vm::pf::window& get_window() const {
-    //     return m_window;
-    // }
+    const vm::window& get_window() const {
+        return m_window;
+    }
 
     void poll_events() {
         m_window.poll_events();

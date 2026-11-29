@@ -1,9 +1,15 @@
 #pragma once
 #include "error.h"
-#include <new> // IWYU pragma: keep
+//#include <new> // IWYU pragma: keep
+#include <expected>
 
 namespace vm {
+    template<typename t_val>
+    using result = std::expected<t_val, error>;
 
+    using err = std::unexpected<error>;
+
+/*
     template <typename t_val>
     class [[nodiscard("don't ignore results!")]] result {
     public:
@@ -111,4 +117,5 @@ namespace vm {
             error m_err;
         };
     };
+*/
 }

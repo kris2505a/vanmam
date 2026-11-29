@@ -28,13 +28,13 @@ namespace vm {
     result<window> window::create(const window_create_info& info) {
         auto res = pf::window::create(info);
         if (!res) {
-            return result<window>::err(std::move(res.get_error()));
+            return err(std::move(res.error()));
         }
 
         window win = nullptr;
         win.m_window_handle = std::move(*res);
 
-        return result<window>::ok(std::move(win));
+        return std::move(win);
     }
 
     void window::poll_events() {
@@ -65,7 +65,7 @@ namespace vm {
             std::unique_ptr<window> win(new window(info));
             if (s_window_count == 0) {
                 if (!glfwInit()) {
-                    return result<window*>::err({ "Failed to init glfw" });
+                    return err("Failed to init glfw");
                 }
                 glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
                 glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
@@ -74,12 +74,12 @@ namespace vm {
             win->m_window = glfwCreateWindow(info.width, info.height, info.title.c_str(), nullptr, nullptr);
             
             if (!win->m_window) {
-                return result<window*>::err({ "Failed to create window" });
+                return err("Failed to create window");
             }
             win->map_callback();
             glfwSetWindowUserPointer(win->m_window, win.get());
             s_window_count++;
-            return result<window*>::ok(std::move(win.release()));
+            return std::move(win.release());
         }
 
         void window::map_callback() {

@@ -11,7 +11,6 @@ add_deps("engine")
 add_defines("PROJECT_NAME=\"sandbox\"")
 add_defines("VULKAN_HPP_NO_EXCEPTIONS")
 add_defines("VULKAN_HPP_NO_STRUCT_CONSTRUCTORS")
-add_defines("VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1", { public = true })
 
 add_packages("vulkan")
 add_syslinks("vulkan")

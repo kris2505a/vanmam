@@ -68,17 +68,17 @@ namespace vm {
         Window window;
     };
 
-    inline result<x11_internals> get_internals(const window& win) {
+    inline ::std::optional<x11_internals> get_internals(const window& win) {
         auto glfw_window = win.get_internal_window().get_native_window();
         if (!glfw_window) {
-            return result<x11_internals>::err({ "GLFWwindow* passed is nullptr!" });
+            return ::std::nullopt;
         }
 
         x11_internals ints;
         ints.p_display = glfwGetX11Display();
         ints.window = glfwGetX11Window(glfw_window);
 
-        return result<x11_internals>::ok(std::move(ints));
+        return std::move(ints);
     }
 
 #endif
