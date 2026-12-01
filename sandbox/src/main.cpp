@@ -4,7 +4,6 @@
 #include <vulkan/vulkan_raii.hpp>
 
 #ifdef PF_LINUX
-#define VK_USE_PLATFORM_XLIB_KHR
 #include <vulkan/vulkan_xlib.h>
 #include <X11/Xlib.h>
 #endif
@@ -130,7 +129,19 @@ vm::result<vk::raii::PhysicalDevice> pick_physical_device(vk::raii::Instance& in
     return gfx_index;
 }
 
-vm::result<vk::raii::Device> create_device(vk::raii::PhysicalDevice& pd, vm::u32 gfx_index) {
+::std::optional<vm::u32> get_present_index(const vk::raii::PhysicalDevice& pd, const vk::raii::SurfaceKHR& surface) {
+    auto queue_family_properties = pd.getQueueFamilyProperties();
+
+    for (vm::u32 i{ 0 }; i < queue_family_properties.size(); i++) {
+        auto [res, val] = pd.getSurfaceSupportKHR(i, *surface);
+        if (res == vk::Result::eSuccess) {
+            return i;
+        }
+    }
+    return std::nullopt;
+}
+
+vm::result<vk::raii::Device> create_device(vk::raii::PhysicalDevice& pd, vm::u32 gfx_index, const std::vector<const char*>& required_device_extn) {
     
     vm::f32 queue_priority = 0.5f;
     
@@ -151,9 +162,7 @@ vm::result<vk::raii::Device> create_device(vk::raii::PhysicalDevice& pd, vm::u32
         {.extendedDynamicState = true}         // Enable extended dynamic state from the extension
     };
 
-    std::vector<const char*> required_device_extn = {
-        vk::KHRSwapchainExtensionName
-    };
+
 
 
     vk::DeviceCreateInfo device_info {
@@ -170,6 +179,119 @@ vm::result<vk::raii::Device> create_device(vk::raii::PhysicalDevice& pd, vm::u32
         return vm::err(vk::to_string(res));
     }
     return std::move(device);
+}
+
+vm::result<vk::raii::SurfaceKHR> create_surface(const vm::window& wnd, vk::raii::Instance& instance) {
+    auto intr = vm::get_internals(wnd);
+
+    if (!intr) {
+        return vm::err("Failed to retrieve windows internals");
+    }
+    
+    vk::XlibSurfaceCreateInfoKHR surface_info {
+        .dpy = intr->p_display,
+        .window = intr->window
+    };
+
+    auto [sur_res, surface] = instance.createXlibSurfaceKHR(surface_info);
+
+    if (sur_res != vk::Result::eSuccess) {
+        return vm::err(vk::to_string(sur_res));
+    }
+    return std::move(surface);
+}
+
+vm::result<vk::raii::SwapchainKHR> create_swapchain(vk::raii::PhysicalDevice& pd, vk::raii::Device& dev, vk::raii::SurfaceKHR& surface, vm::u32 gfx_index, vm::u32 present_index) {
+    auto [cap_res, capabilities] = pd.getSurfaceCapabilitiesKHR(surface);
+    if (cap_res != vk::Result::eSuccess) {
+        return vm::err(vk::to_string(cap_res));
+    }
+
+    auto [f_res, formats] = pd.getSurfaceFormatsKHR(surface);
+    if (f_res != vk::Result::eSuccess) {
+        return vm::err(vk::to_string(f_res));
+    }
+
+    auto fmt_iter = std::ranges::find_if(formats, [](const vk::SurfaceFormatKHR& fmt) -> bool {
+        return (fmt.format == vk::Format::eB8G8R8A8Srgb) && (fmt.colorSpace == vk::ColorSpaceKHR::eSrgbNonlinear);
+    });
+    
+    if (fmt_iter == formats.end()) {
+        return vm::err("vk::SurfaceFormatKHR not supported not supported!");
+    }
+
+    auto fmt = *fmt_iter;
+
+    auto [p_res, modes] = pd.getSurfacePresentModesKHR(surface);
+    if (p_res != vk::Result::eSuccess) {
+        return vm::err(vk::to_string(p_res));
+    }
+
+    auto md_iter = std::ranges::find_if(modes, [](const vk::PresentModeKHR& md) -> bool {
+        return md == vk::PresentModeKHR::eMailbox;
+    });
+
+    auto mode = (md_iter != modes.end()) ? *md_iter : vk::PresentModeKHR::eFifo;
+
+    vk::Extent2D ext;
+    if (capabilities.currentExtent.width != std::numeric_limits<vm::u32>::max()) {
+        ext = capabilities.currentExtent;
+    } 
+    else {
+        ext = vk::Extent2D {
+            .width = 1280u,
+            .height = 720u
+        };
+
+        ext.width = std::clamp(ext.width, capabilities.minImageExtent.width, capabilities.maxImageExtent.width);
+        ext.height = std::clamp(ext.height, capabilities.minImageExtent.height, capabilities.maxImageExtent.height);
+
+
+    }
+
+    vm::u32 img_count = capabilities.maxImageCount + 1;
+    if (capabilities.maxImageCount > 0 && img_count > capabilities.maxImageCount) {
+        img_count = capabilities.maxImageCount;
+    }
+
+    vk::SwapchainCreateInfoKHR swap_chain_info {
+        .surface = *surface,
+        .imageFormat = fmt.format,
+        .imageColorSpace = fmt.colorSpace,
+        .imageExtent = ext,
+        .imageArrayLayers = 1,
+        .imageUsage = vk::ImageUsageFlagBits::eColorAttachment
+    };
+
+    std::array<vm::u32, 2> indices {
+        gfx_index,
+        present_index
+    };
+
+    if (gfx_index != present_index) {
+        swap_chain_info.imageSharingMode = vk::SharingMode::eConcurrent;
+        swap_chain_info.queueFamilyIndexCount = 2;
+        swap_chain_info.pQueueFamilyIndices = indices.data();
+    }
+
+    else {
+        swap_chain_info.imageSharingMode = vk::SharingMode::eExclusive;
+        swap_chain_info.queueFamilyIndexCount = 0;
+        swap_chain_info.pQueueFamilyIndices = nullptr;
+    }
+
+    swap_chain_info.compositeAlpha = vk::CompositeAlphaFlagBitsKHR::eOpaque;
+    swap_chain_info.presentMode = mode;
+    swap_chain_info.clipped = vk::True;
+    swap_chain_info.oldSwapchain = nullptr;
+    swap_chain_info.minImageCount = img_count;
+
+    auto [sc_res, swapchain] = dev.createSwapchainKHR(swap_chain_info);
+    if (sc_res != vk::Result::eSuccess) {
+        return vm::err(vk::to_string(sc_res));
+    }
+
+    return std::move(swapchain);
 }
 
 int main() {
@@ -209,13 +331,19 @@ int main() {
         VM_FAT("GFX queues not supported!");
         return -1;
     }
-    auto dev_res = create_device(gpu, gfx_index.value());
+
+
+    std::vector<const char*> required_device_extn = {
+        vk::KHRSwapchainExtensionName
+    };
+    auto dev_res = create_device(gpu, gfx_index.value(), required_device_extn);
 
     if (!dev_res) {
         VM_FAT("Failed to create logical device: {}", dev_res.error());
         app_inst.shut_down();
         return -1;
     }
+
 
     auto device = std::move(*dev_res);
     vk::raii::Queue queue = device.getQueue(gfx_index.value(), 0);
@@ -224,38 +352,33 @@ int main() {
     VM_INF("GPU: {}", props.deviceName.data());
     VM_INF("Driver: {}", props.driverVersion);
 
-    auto intr = vm::get_internals(app_inst.get_window());
 
-    if (!intr) {
-        VM_FAT("couldn't recover window internals");
+    auto sur_res = create_surface(app_inst.get_window(), instance);
+
+    if (!sur_res) {
+        VM_FAT("Failed to create surface: {}", sur_res.error());
+        return -1;
     }
+
+    auto surface = std::move(*sur_res);
+    auto present_index = get_present_index(gpu, surface);
+
     
-    VkXlibSurfaceCreateInfoKHR surface_info {
-        .sType = VK_STRUCTURE_TYPE_XLIB_SURFACE_CREATE_INFO_KHR,
-        .pNext = nullptr,
-        .flags = 0,
-        .dpy = intr->p_display,
-        .window = intr->window
-    };
+    if (!present_index) {
+        VM_FAT("Present queues not supported!");
+        return -1;
+    }
+    vk::raii::Queue pr_queue = device.getQueue(present_index.value(), 0);
 
-    VkSurfaceKHR raw_surface = VK_NULL_HANDLE;
+    auto sc_res = create_swapchain(gpu, device, surface, gfx_index.value(), present_index.value());
 
-    VkResult sur_res = vkCreateXlibSurfaceKHR(
-        static_cast<VkInstance>(*instance),
-        &surface_info,
-        nullptr,
-        &raw_surface
-    );
-
-    if (sur_res != VK_SUCCESS) {
-        VM_FAT("Failed to create surface: {}", static_cast<int>(sur_res));
+    if (!sc_res) {
+        VM_FAT("Failed to create swapchain: {}", sc_res.error());
+        return -1;
     }
 
-    vk::raii::SurfaceKHR surface {
-        instance,
-        vk::SurfaceKHR{ raw_surface }
-    }; 
-
+    auto swapchain = std::move(*sc_res);
+    
     while (app_inst.is_running()) {
         app_inst.poll_events();
     }

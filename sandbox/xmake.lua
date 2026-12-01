@@ -11,6 +11,7 @@ add_deps("engine")
 add_defines("PROJECT_NAME=\"sandbox\"")
 add_defines("VULKAN_HPP_NO_EXCEPTIONS")
 add_defines("VULKAN_HPP_NO_STRUCT_CONSTRUCTORS")
+add_defines("VK_USE_PLATFORM_XLIB_KHR")
 
 add_packages("vulkan")
 add_syslinks("vulkan")
