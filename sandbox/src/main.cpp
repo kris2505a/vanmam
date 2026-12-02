@@ -201,7 +201,15 @@ vm::result<vk::raii::SurfaceKHR> create_surface(const vm::window& wnd, vk::raii:
     return std::move(surface);
 }
 
-vm::result<vk::raii::SwapchainKHR> create_swapchain(vk::raii::PhysicalDevice& pd, vk::raii::Device& dev, vk::raii::SurfaceKHR& surface, vm::u32 gfx_index, vm::u32 present_index) {
+vm::result<vk::raii::SwapchainKHR> create_swapchain(
+    vk::raii::PhysicalDevice& pd, 
+    vk::raii::Device& dev, 
+    vk::raii::SurfaceKHR& surface, 
+    vm::u32 gfx_index, 
+    vm::u32 present_index,
+    vk::Extent2D& out_extent,
+    vk::SurfaceFormatKHR& out_fmt
+) {
     auto [cap_res, capabilities] = pd.getSurfaceCapabilitiesKHR(surface);
     if (cap_res != vk::Result::eSuccess) {
         return vm::err(vk::to_string(cap_res));
@@ -291,7 +299,60 @@ vm::result<vk::raii::SwapchainKHR> create_swapchain(vk::raii::PhysicalDevice& pd
         return vm::err(vk::to_string(sc_res));
     }
 
+    out_extent = ext;
+    out_fmt = fmt;
+
     return std::move(swapchain);
+}
+
+vm::result<vk::raii::ImageView> create_img_view(const vk::Image& img, const vk::SurfaceFormatKHR& fmt, const vk::raii::Device& dev) {
+    vk::ImageViewCreateInfo info {
+        .image = img,
+        .viewType = vk::ImageViewType::e2D,
+        .format = fmt.format,
+        .subresourceRange = {
+            vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1
+        }
+    };
+
+    auto [res, vw] = dev.createImageView(info);
+
+    if (res != vk::Result::eSuccess) {
+        return vm::err(vk::to_string(res));
+    }
+
+    return std::move(vw);
+}
+
+vm::result<vk::raii::CommandPool> create_cmd_pool(const vk::raii::Device& dev, vm::u32 gfx_idx) {
+    vk::CommandPoolCreateInfo info {
+        .flags = vk::CommandPoolCreateFlagBits::eResetCommandBuffer,
+        .queueFamilyIndex = gfx_idx
+    };
+
+    auto [res, cmd_pool] = dev.createCommandPool(info);
+
+    if (res != vk::Result::eSuccess) {
+        return vm::err(vk::to_string(res));
+    }
+
+    return std::move(cmd_pool);
+}
+
+vm::result<std::vector<vk::raii::CommandBuffer>> create_cmd_list(const vk::raii::Device& dev, const vk::raii::CommandPool& pool, vm::u32 count) {
+
+    vk::CommandBufferAllocateInfo info {
+        .commandPool = *pool,
+        .level = vk::CommandBufferLevel::ePrimary,
+        .commandBufferCount = count
+    };
+
+    auto [res, buf] = dev.allocateCommandBuffers(info);
+    if (res != vk::Result::eSuccess) {
+        return vm::err(vk::to_string(res));
+    }
+
+    return std::move(buf);
 }
 
 int main() {
@@ -370,7 +431,9 @@ int main() {
     }
     vk::raii::Queue pr_queue = device.getQueue(present_index.value(), 0);
 
-    auto sc_res = create_swapchain(gpu, device, surface, gfx_index.value(), present_index.value());
+    vk::Extent2D extent = {};
+    vk::SurfaceFormatKHR fmt;
+    auto sc_res = create_swapchain(gpu, device, surface, gfx_index.value(), present_index.value(), extent, fmt);
 
     if (!sc_res) {
         VM_FAT("Failed to create swapchain: {}", sc_res.error());
@@ -378,9 +441,167 @@ int main() {
     }
 
     auto swapchain = std::move(*sc_res);
+
+    auto [buf_res, buffers] = swapchain.getImages();
+    if (buf_res != vk::Result::eSuccess) {
+        VM_FAT("Failed to retrieve swapchain images: {}", vk::to_string(buf_res));
+        return -1;
+    }
+
+    std::vector<vk::ImageView> img_views;
+
+    for (const auto& img : buffers) {
+        auto img_vw_res = create_img_view(img, fmt, device);
+        if (!img_vw_res) {
+            VM_FAT("Failed to create image views: {}", img_vw_res.error());
+            return -1;
+        }
+
+        img_views.push_back(std::move(*img_vw_res));
+    }
+
+    auto cmd_pool_res = create_cmd_pool(device, *gfx_index);
+    if (!cmd_pool_res) {
+        VM_FAT("Failed to create cmd pool: {}", cmd_pool_res.error());
+        return -1;
+    }
+
+    auto cmd_pool = std::move(*cmd_pool_res);
+
+    auto cmd_list_res = create_cmd_list(device, cmd_pool, 2);
+    if (!cmd_list_res) {
+        VM_FAT("Failed to create cmd list: {}", cmd_list_res.error());
+        return -1;
+    }
+
+    auto cmd_list = std::move(*cmd_list_res);
+
+    auto image_available = device.createSemaphore({});
+    auto render_finished = device.createSemaphore({});
+    auto in_flight = device.createFence({
+        .flags = vk::FenceCreateFlagBits::eSignaled
+    });
+
+    vm::u32 current_index = 0;
     
     while (app_inst.is_running()) {
         app_inst.poll_events();
+
+        auto res = device.waitForFences({ *in_flight }, vk::True, UINT64_MAX);
+
+        auto [idx_res, img_idx] = swapchain.acquireNextImage(UINT64_MAX, *image_available);
+
+        if (idx_res != vk::Result::eSuccess && idx_res != vk::Result::eSuboptimalKHR) {
+            continue;
+        }
+
+        device.resetFences({ *in_flight });
+
+        auto& img = buffers.at(img_idx);
+        auto& cmd = cmd_list.at(0);
+
+        cmd.clear();
+        cmd.begin({});
+
+        vk::ImageMemoryBarrier2 to_color {
+            .srcStageMask = vk::PipelineStageFlagBits2::eNone,
+            .srcAccessMask = vk::AccessFlagBits2::eNone,
+            .dstStageMask = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+            .dstAccessMask = vk::AccessFlagBits2::eColorAttachmentWrite,
+            .oldLayout = vk::ImageLayout::eUndefined,
+            .newLayout = vk::ImageLayout::eColorAttachmentOptimal,
+            .image = buffers.at(img_idx),
+            .subresourceRange = {
+                .aspectMask = vk::ImageAspectFlagBits::eColor,
+                .baseMipLevel = 0,
+                .levelCount = 1,
+                .baseArrayLayer = 0,
+                .layerCount = 1
+            }
+        };
+
+        cmd.pipelineBarrier2({
+            .imageMemoryBarrierCount = 1,
+            .pImageMemoryBarriers = &to_color
+        });
+
+        vk::ClearValue clear_value;
+        clear_value.color = vk::ClearColorValue {
+            std::array<float, 4> { 0.0f, 1.0f, 1.0f, 1.0f }
+        };
+
+        vk::RenderingAttachmentInfo color_attachment {
+            .imageView = img_views.at(img_idx),
+            .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
+            .loadOp = vk::AttachmentLoadOp::eClear,
+            .storeOp = vk::AttachmentStoreOp::eStore,
+            .clearValue = clear_value,
+        };
+
+        vk::RenderingInfo ren_inf {
+            .renderArea = {
+                .offset = { 0, 0 },
+                .extent = extent
+            },
+            .layerCount = 1,
+            .colorAttachmentCount = 1,
+            .pColorAttachments = &color_attachment
+        };
+
+        cmd.beginRendering(ren_inf);
+
+        cmd.endRendering();
+
+                vk::ImageMemoryBarrier2 to_present {
+            .srcStageMask = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+            .srcAccessMask = vk::AccessFlagBits2::eColorAttachmentWrite,
+            .dstStageMask = vk::PipelineStageFlagBits2::eNone,
+            .dstAccessMask = vk::AccessFlagBits2::eNone,
+            .oldLayout = vk::ImageLayout::eColorAttachmentOptimal,
+            .newLayout = vk::ImageLayout::ePresentSrcKHR,
+            .image = buffers.at(img_idx),
+            .subresourceRange = {
+                .aspectMask = vk::ImageAspectFlagBits::eColor,
+                .baseMipLevel = 0,
+                .levelCount = 1,
+                .baseArrayLayer = 0,
+                .layerCount = 1
+            }
+        };
+
+        cmd.pipelineBarrier2({
+            .imageMemoryBarrierCount = 1,
+            .pImageMemoryBarriers = &to_present
+        });
+
+        cmd.end();
+
+        vk::PipelineStageFlags wait_stage = vk::PipelineStageFlagBits::eColorAttachmentOutput;
+
+        vk::Semaphore image_available_handle = *image_available;
+        vk::Semaphore render_finished_handle = *render_finished;
+
+        vk::SubmitInfo sub_inf {
+            .waitSemaphoreCount = 1,
+            .pWaitSemaphores = &image_available_handle,
+            .pWaitDstStageMask = &wait_stage,
+            .commandBufferCount = 1,
+            .pCommandBuffers = &*cmd,
+            .signalSemaphoreCount = 1,
+            .pSignalSemaphores = &render_finished_handle
+        };
+
+        queue.submit(sub_inf, *in_flight);
+    
+        vk::PresentInfoKHR present_info {
+            .waitSemaphoreCount = 1,
+            .pWaitSemaphores = &render_finished_handle,
+            .swapchainCount = 1,
+            .pSwapchains = &*swapchain,
+            .pImageIndices = &img_idx
+        };
+
+        auto pres_res = pr_queue.presentKHR(present_info);
     }
 
     app_inst.shut_down();
