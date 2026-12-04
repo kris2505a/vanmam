@@ -7,14 +7,14 @@ public:
     app(std::nullptr_t) {}
     bool init() {
 
-        vm::window_create_info info {
+        vm::pf::window::create_info info {
             .width = 1280,
             .height = 720, 
             .title = "xxxxxxx",
             .callback = std::bind(&app::handle_event, this, std::placeholders::_1)
         };
 
-        auto res = vm::window::create(info);
+        auto res = vm::pf::window::create(info);
         
         if (!res) {
             VM_FAT("Failed to create window!");
@@ -29,12 +29,12 @@ public:
         return m_running;
     }
 
-    const vm::window& get_window() const {
+    const vm::pf::window& get_window() const {
         return m_window;
     }
 
     void poll_events() {
-        m_window.poll_events();
+        m_window.pump_events();
     }
 
     void handle_event(vm::ev::event& e) {
@@ -43,17 +43,12 @@ public:
             m_running = false;
             return true;
         });
-
-        dispatcher.dispatch<vm::ev::key_press>([this](vm::ev::key_press& e) {
-            VM_INF("Key Pressed: {} | Repeat: {}", static_cast<vm::u8>(e.key), e.repeat);
-            return true;
-        });
     }
 
     void shut_down() {
     }
 
 private:
-    vm::window m_window = nullptr;
+    vm::pf::window m_window = nullptr;
     bool m_running = true;
 };

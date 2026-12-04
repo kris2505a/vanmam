@@ -9,12 +9,10 @@ add_includedirs("src")
 add_deps("engine")
 
 add_defines("PROJECT_NAME=\"sandbox\"")
-add_defines("VULKAN_HPP_NO_EXCEPTIONS")
-add_defines("VULKAN_HPP_NO_STRUCT_CONSTRUCTORS")
-add_defines("VK_USE_PLATFORM_XLIB_KHR")
 
-add_packages("vulkan")
-add_syslinks("vulkan")
+-- temporary
+
+add_syslinks("d3d12", "dxgi", "dxguid")
 
 if is_plat("linux") then
   add_defines("PF_LINUX")

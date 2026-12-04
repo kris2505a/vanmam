@@ -1,6 +1,6 @@
 set_project("vanmam")
 set_version("0.1.0")
-set_languages("c++23")
+set_languages("c++20")
 
 -- Prevent xmake from auto-probing external toolchains/SDKs
 add_rules("mode.debug", "mode.release")

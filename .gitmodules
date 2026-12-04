@@ -1,3 +1,0 @@
-[submodule "engine/src/platform/deps/glfw"]
-	path = engine/src/platform/deps/glfw
-	url = https://github.com/kris2505a/glfw.git

@@ -1,6 +1,6 @@
 target("engine")
 local headers = {
-  "input/input_code.h",
+  "input/input_codes.h",
 
   "logger/log.h",
 
@@ -18,7 +18,6 @@ local sources = {
   "logger/log.cpp"
 }
 
-add_defines("VM_SHARED_BUILD")
 
 add_files(sources)
 add_headerfiles(headers)

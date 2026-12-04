@@ -1,86 +1,60 @@
 #pragma once
+
 #include "core/core.h"
+
+#include <Windows.h>
 #include <functional>
-#include <GLFW/glfw3.h>
+#include <string>
 
-#if defined(PF_LINUX)
-#define GLFW_EXPOSE_NATIVE_X11
-#include <GLFW/glfw3native.h>
+namespace vm::pf {
 
-#endif
+using callback_fn = std::function<void(ev::event&)>;
 
-namespace vm {
+class VANMAM_API window {
+public:
 
-    struct window_create_info {
+    struct create_info {
         u32 width;
         u32 height;
         std::string title;
-        std::function<void(ev::event& ev)> callback;
+        callback_fn callback;
     };
 
-    namespace pf {
-        class window {
-        public:
-            ~window();
-            void poll_events();
-            static result<window*> create(const window_create_info& info);
-            GLFWwindow* get_native_window() const;
+    window(std::nullptr_t) {};
+    ~window();
 
-        private:
-            key_code to_key_code(i32 key);
-            void map_callback();
-            window(const window_create_info& info);
-        
-        private:
-            window_create_info m_info;
-            GLFWwindow* m_window = nullptr;
-            static u8 s_window_count;
-        };
-    }
+    window(const window&) = delete;
+    window& operator=(const window&) = delete;
 
+    window(window&& other) noexcept;
+    window& operator=(window&& other) noexcept;
 
+    static result<window> create(const create_info& info);
 
-    class VANMAM_API window {
-        friend class pf::window;
-    public:
-        static result<window> create(const window_create_info& info);
-        window(std::nullptr_t);
-        ~window();
-        
-        window(const window&) = delete;
-        window& operator=(const window&) = delete;
+    void pump_events();
 
-        window(window&&) noexcept;
-        window& operator=(window&&) noexcept;
+    u32 get_width() const;
+    u32 get_height() const;
+    std::string_view get_title() const;
+    HWND get_hwnd() const;
 
-        void poll_events();
-        const pf::window& get_internal_window() const;
+    static key_code to_key_code(WPARAM vk, LPARAM l_param);
 
-    private:
-        pf::window* m_window_handle;
-    };
+private:
+    explicit window(const create_info& info);
+    void register_window_class();
+    void create_native_window();
+    void show_native_window();
 
+    static LRESULT CALLBACK window_proc(HWND hwnd, UINT u_msg, WPARAM w_param, LPARAM l_param);
 
-#if defined(PF_LINUX)
+private:
+    create_info m_create_info{};
 
-    struct x11_internals {
-        Display* p_display;
-        Window window;
-    };
-
-    inline ::std::optional<x11_internals> get_internals(const window& win) {
-        auto glfw_window = win.get_internal_window().get_native_window();
-        if (!glfw_window) {
-            return ::std::nullopt;
-        }
-
-        x11_internals ints;
-        ints.p_display = glfwGetX11Display();
-        ints.window = glfwGetX11Window(glfw_window);
-
-        return std::move(ints);
-    }
-
-#endif
+    HWND m_hwnd{ nullptr };
+    HINSTANCE m_h_instance{ nullptr };
+    WNDCLASSEXW m_window_class{};
+    std::wstring m_class_name{ L"vanmam" };
+};
 
 }
